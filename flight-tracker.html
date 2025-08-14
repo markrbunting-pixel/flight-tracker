@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#4CAF50" />
+  <title>Flight Tracker!✈️</title>
+
+  <!-- Leaflet CSS -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  />
+
+  <!-- Leaflet AntPath Plugin -->
+  <script src="https://unpkg.com/leaflet-ant-path@1.3.0/dist/leaflet-ant-path.min.js"></script>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 800px;
+      margin: auto;
+      padding: 0 10px;
+    }
+    header {
+      background-color: #4CAF50;
+      color: white;
+      padding: 10px;
+      text-align: center;
+    }
+    form {
+      padding: 15px 0;
+    }
+    label {
+      display: block;
+      margin-top: 10px;
+    }
+    input, select, button {
+      width: 100%;
+      padding: 8px;
+      margin-top: 5px;
+      box-sizing: border-box;
+    }
+    .profile-section {
+      margin-bottom: 30px;
+    }
+    .flight-card {
+      border: 1px solid #ccc;
+      margin: 10px 0;
+      padding: 10px;
+      border-left: 5px solid #4CAF50;
+    }
+    #map {
+      height: 400px;
+      margin-bottom: 20px;
+    }
+    h2 {
+      margin-top: 30px;
+      margin-bottom: 10px;
+    }
+  </style>
+
+  <!-- PWA Manifest -->
+  <link rel="manifest" href="manifest.json" />
+</head>
+
+<body>
+
+<header>
+  <h1>Flight Tracker! ✈️</h1>
+</header>
+
+<form id="flightForm">
+  <label>Child:
+    <select id="profileSelect" required>
+      <option value="">Select Child</option>
+      <option value="Finn">Finn</option>
+      <option value="Edwin">Edwin</option>
+      <option value="Robyn">Robyn</option>
+    </select>
+  </label>
+  <label>Flight Number (e.g. AA123):
+    <input type="text" id="flight" required />
+  </label>
+  <label>From (Airport Code, e.g. JFK):
+    <input type="text" id="from" required />
+  </label>
+  <label>To (Airport Code, e.g. LHR):
+    <input type="text" id="to" required />
+  </label>
+  <label>Date:
+    <input type="date" id="date" required />
+  </label>
+  <button type="submit">Add Flight</button>
+</form>
+
+<div id="map"></div>
+
+<h2>Flight History</h2>
+<div id="profilesContainer"></div>
+
+<h2 id="grandTotalDistance">Grand total distance flown: 0 km</h2>
+
+<!-- Leaflet JS -->
+<script
+  src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+  crossorigin=""
+></script>
+
+<script>
+  // Airport database
+  const airports = {
+    "LHR": { lat: 51.4700, lon: -0.4543 },
+  "LGW": { lat: 51.1537, lon: -0.1821 },
+  "CDG": { lat: 49.0097, lon: 2.5479 },
+  "ORY": { lat: 48.7262, lon: 2.3652 },
+  "AMS": { lat: 52.3105, lon: 4.7683 },
+  "FRA": { lat: 50.0379, lon: 8.5622 },
+  "MUC": { lat: 48.3538, lon: 11.7861 },
+  "BER": { lat: 52.3667, lon: 13.5033 },
+  "DUS": { lat: 51.2895, lon: 6.7668 },
+  "HAM": { lat: 53.6304, lon: 9.9882 },
+  "ZRH": { lat: 47.4581, lon: 8.5555 },
+  "GVA": { lat: 46.2381, lon: 6.1090 },
+  "VIE": { lat: 48.1103, lon: 16.5697 },
+  "PRG": { lat: 50.1008, lon: 14.2632 },
+  "WAW": { lat: 52.1657, lon: 20.9671 },
+  "CPH": { lat: 55.6181, lon: 12.6561 },
+  "ARN": { lat: 59.6498, lon: 17.9238 },
+  "OSL": { lat: 60.1976, lon: 11.1004 },
+  "HEL": { lat: 60.3172, lon: 24.9633 },
+  "IST": { lat: 41.2753, lon: 28.7519 },
+  "SAW": { lat: 40.8986, lon: 29.3092 },
+  "ATH": { lat: 37.9364, lon: 23.9475 },
+  "FCO": { lat: 41.8003, lon: 12.2389 },
+  "MXP": { lat: 45.6301, lon: 8.7281 },
+  "BCN": { lat: 41.2974, lon: 2.0833 },
+  "MAD": { lat: 40.4722, lon: -3.5608 },
+  "LIS": { lat: 38.7742, lon: -9.1342 },
+  "OPO": { lat: 41.2421, lon: -8.6785 },
+  "BRU": { lat: 50.9010, lon: 4.4844 },
+  "DUB": { lat: 53.4213, lon: -6.2701 },
+  "MAN": { lat: 53.3650, lon: -2.2727 },
+  "EDI": { lat: 55.9503, lon: -3.3725 },
+  "SVO": { lat: 55.9726, lon: 37.4146 },
+  "LED": { lat: 59.8003, lon: 30.2625 },
+  "KEF": { lat: 63.9850, lon: -22.6056 },
+  "HND": { lat: 35.5494, lon: 139.7798 },
+  "NRT": { lat: 35.7647, lon: 140.3860 },
+  "KIX": { lat: 34.4273, lon: 135.2440 },
+  "ITM": { lat: 34.7855, lon: 135.4382 },
+  "CTS": { lat: 42.7752, lon: 141.6923 },
+  "FUK": { lat: 33.5859, lon: 130.4500 },
+  "OKA": { lat: 26.1958, lon: 127.6459 },
+  "KOJ": { lat: 31.8033, lon: 130.7169 },
+  "NGS": { lat: 32.9169, lon: 129.9140 },
+  "HIJ": { lat: 34.4361, lon: 132.9194 },
+  "SDJ": { lat: 38.1397, lon: 140.9170 }
+  "KUH": { lat: 43.0410, lon: 144.1920 }
+  };
+
+  // Color by airline code prefix
+ function getAirlineColor(flightNumber) {
+    // --- Major US Airlines ---
+    if (flightNumber.startsWith("AA")) return "#FF0000"; // American Airlines - Red
+    if (flightNumber.startsWith("DL")) return "#003366"; // Delta Airlines - Navy
+    if (flightNumber.startsWith("UA")) return "#663300"; // United Airlines - Brown
+    if (flightNumber.startsWith("WN")) return "#FF9900"; // Southwest Airlines - Orange
+
+    // --- Major European Airlines ---
+    if (flightNumber.startsWith("BA")) return "#0000FF"; // British Airways - Blue
+    if (flightNumber.startsWith("LH")) return "#800080"; // Lufthansa - Purple
+    if (flightNumber.startsWith("AF")) return "#00008B"; // Air France - Dark Blue
+    if (flightNumber.startsWith("KL")) return "#FFA500"; // KLM - Orange
+    if (flightNumber.startsWith("IB")) return "#FF6347"; // Iberia - Tomato
+    if (flightNumber.startsWith("VY")) return "#008000"; // Vueling - Green
+    if (flightNumber.startsWith("RY")) return "#FF1493"; // Ryanair - DeepPink
+    if (flightNumber.startsWith("TK")) return "#00CED1"; // Turkish Airlines - DarkCyan
+
+    // --- Middle East / Asian Airlines ---
+    if (flightNumber.startsWith("EK")) return "#008000"; // Emirates - Green
+    if (flightNumber.startsWith("QR")) return "#800000"; // Qatar Airways - Maroon
+    if (flightNumber.startsWith("SQ")) return "#008080"; // Singapore Airlines - Teal
+    if (flightNumber.startsWith("CX")) return "#006400"; // Cathay Pacific - DarkGreen
+    if (flightNumber.startsWith("NH")) return "#FFA500"; // ANA - Orange
+    if (flightNumber.startsWith("JL")) return "#DC143C"; // Japan Airlines - Crimson
+
+    // --- Smaller / Regional Japanese Airlines ---
+    if (flightNumber.startsWith("HD")) return "#ADD8E6"; // AirDo - LightBlue
+    if (flightNumber.startsWith("6J")) return "#FFC0CB"; // Solaseed Air - Pink
+    if (flightNumber.startsWith("AP")) return "#00FF00"; // Peach Aviation - Lime
+    if (flightNumber.startsWith("JW")) return "#EE82EE"; // Japan Transocean Air (JTA) - Violet
+    if (flightNumber.startsWith("GK")) return "#FFD700"; // Jetstar Japan - Gold
+    if (flightNumber.startsWith("MM")) return "#FF00FF"; // Peach Aviation (alternative code) - Magenta
+
+    // --- Oceania / Others ---
+    if (flightNumber.startsWith("NZ")) return "#90EE90"; // Air New Zealand - LightGreen
+    if (flightNumber.startsWith("QF")) return "#1E90FF"; // Qantas - DodgerBlue
+    if (flightNumber.startsWith("VA")) return "#A52A2A"; // Virgin Australia - Brownish
+    if (flightNumber.startsWith("FJ")) return "#00FA9A"; // Fiji Airways - MediumSpringGreen
+
+    // Default color for unknown airlines
+    return "#808080"; // Grey
+}
+
+  // Haversine distance in km
+  function haversineDistance(lat1, lon1, lat2, lon2) {
+    const R = 6371; // km
+    const toRad = x => x * Math.PI / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a = Math.sin(dLat/2)**2 +
+              Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+              Math.sin(dLon/2)**2;
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return R * c;
+  }
+
+  // Initialize map
+  const map = L.map('map').setView([20, 0], 2);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap contributors'
+  }).addTo(map);
+
+  const form = document.getElementById('flightForm');
+  const profilesContainer = document.getElementById('profilesContainer');
+  const grandTotalDistanceEl = document.getElementById('grandTotalDistance');
+
+  // Load or init profiles
+  let profiles = JSON.parse(localStorage.getItem('profiles'));
+  if (!profiles) {
+    profiles = [
+      { name: "Alice", flights: [] },
+      { name: "Bob", flights: [] },
+      { name: "Charlie", flights: [] }
+    ];
+  }
+
+  // Plot a single flight with animated route
+  function plotFlight(flight) {
+    const from = airports[flight.from];
+    const to = airports[flight.to];
+    if (!from || !to) return;
+
+    const color = getColorForAirline(flight.flight);
+
+    L.polyline.antPath([
+      [from.lat, from.lon],
+      [to.lat, to.lon]
+    ], {
+      paused: false,
+      reverse: false,
+      delay: 400,
+      dashArray: [10, 20],
+      weight: 4,
+      color: color,
+      pulseColor: '#FFFFFF'
+    }).addTo(map);
+  }
+
+  // Calculate total distance for one profile
+  function getProfileDistance(profile) {
+    let total = 0;
+    profile.flights.forEach(f => {
+      const from = airports[f.from];
+      const to = airports[f.to];
+      if (from && to) total += haversineDistance(from.lat, from.lon, to.lat, to.lon);
+    });
+    return total;
+  }
+
+  // Calculate grand total for all profiles
+  function getGrandTotalDistance() {
+    return profiles.reduce((sum, p) => sum + getProfileDistance(p), 0);
+  }
+
+  // Display flights and totals for all profiles
+  function displayProfiles() {
+    profilesContainer.innerHTML = '';
+    // Clear all routes on map before re-plotting
+    map.eachLayer(layer => {
+      if (layer instanceof L.Polyline) map.removeLayer(layer);
+    });
+
+    profiles.forEach(profile => {
+      // Section for each kid
+      const section = document.createElement('div');
+      section.className = 'profile-section';
+
+      // Profile name + total distance
+      const distanceKm = getProfileDistance(profile).toFixed(1);
+      section.innerHTML = `<h3>${profile.name} — Total distance: ${distanceKm} km</h3>`;
+
+      // Flight cards for this profile
+      if (profile.flights.length === 0) {
+        section.innerHTML += `<p><em>No flights recorded yet.</em></p>`;
+      } else {
+        profile.flights.forEach((flight, i) => {
+          const card = document.createElement('div');
+          card.className = 'flight-card';
+          card.innerHTML = `
+            <strong>${profile.name}</strong> flew from <strong>${flight.from}</strong> to <strong>${flight.to}</strong><br>
+            Flight #: ${flight.flight} | Date: ${flight.date}<br>
+            <button onclick="deleteFlight('${profile.name}', ${i})">Delete</button>
+          `;
+          section.appendChild(card);
+          plotFlight(flight);
+        });
+      }
+
+      profilesContainer.appendChild(section);
+    });
+
+    // Update grand total distance
+    grandTotalDistanceEl.innerText = `Grand total distance flown: ${getGrandTotalDistance().toFixed(1)} km`;
+  }
+
+  // Delete a flight by profile name and index
+  function deleteFlight(profileName, index) {
+    if (confirm("Delete this flight?")) {
+      const profile = profiles.find(p => p.name === profileName);
+      if (!profile) return;
+      profile.flights.splice(index, 1);
+      saveProfiles();
+      displayProfiles();
+    }
+  }
+
+  // Save profiles to localStorage
+  function saveProfiles() {
+    localStorage.setItem('profiles', JSON.stringify(profiles));
+  }
+
+  // Handle new flight submission
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const profileName = document.getElementById('profileSelect').value;
+    const flightNumber = document.getElementById('flight').value.toUpperCase().trim();
+    const from = document.getElementById('from').value.toUpperCase().trim();
+    const to = document.getElementById('to').value.toUpperCase().trim();
+    const date = document.getElementById('date').value;
+
+    // Basic validation of airports
+    if (!airports[from]) {
+      alert(`Unknown airport code: ${from}`);
+      return;
+    }
+    if (!airports[to]) {
+      alert(`Unknown airport code: ${to}`);
+      return;
+    }
+
+    if (!profileName) {
+      alert("Please select a kid profile.");
+      return;
+    }
+
+    const profile = profiles.find(p => p.name === profileName);
+    if (!profile) {
+      alert("Profile not found!");
+      return;
+    }
+
+    profile.flights.push({
+      flight: flightNumber,
+      from,
+      to,
+      date
+    });
+
+    saveProfiles();
+    form.reset();
+    displayProfiles();
+  });
+
+  // Expose deleteFlight for button onclick
+  window.deleteFlight = deleteFlight;
+
+  // Initial render
+  displayProfiles();
+</script>
+
+<!-- PWA Service Worker -->
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(console.error);
+  }
+</script>
+
+</body>
+</html>
+
